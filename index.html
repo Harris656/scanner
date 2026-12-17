@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en-NZ" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pallet Scanner</title>
+  <meta name="theme-color" content="#25272A">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <style id="page-size"></style> <!-- the label's paper size, filled in when printing -->
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="screen-title">Pallet Scanner</h1>
+    <div class="topbar-buttons">
+      <button type="button" class="icon-button" id="back-button" hidden aria-label="Back to scanning">&larr; Back</button>
+      <button type="button" class="icon-button" id="history-button">History</button>
+      <button type="button" class="icon-button" id="settings-button">Settings</button>
+    </div>
+  </header>
+
+  <!-- ============================================================ Scanning -->
+  <main id="scan-screen" class="screen">
+    <nav class="tabs" role="tablist" aria-label="What are you doing?">
+      <button type="button" role="tab" class="tab-button mode-tab" data-go="factory" aria-selected="true">Into factory</button>
+      <button type="button" role="tab" class="tab-button mode-tab" data-go="inbound" id="inbound-tab" aria-selected="false">Incoming pallets</button>
+    </nav>
+
+    <!-- data-mode: only shown in that section. The scan box and list are used by both. -->
+    <section class="panel setup" data-mode="factory">
+      <label class="field">
+        <span>Dryer</span>
+        <select id="dryer-select"></select>
+      </label>
+      <label class="field">
+        <span>Product</span>
+        <select id="product-select"></select>
+      </label>
+      <div class="field target-field">
+        <span>Target weight</span>
+        <output id="target-output">–</output>
+      </div>
+      <!-- Each carton records the numbers in these boxes when it's scanned (as on the
+           laptops). Pallet labels have their own numbers. -->
+      <div class="ids">
+        <label class="field">
+          <span>ME number</span>
+          <input id="me-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters"
+                 spellcheck="false" enterkeyhint="next">
+        </label>
+        <label class="field">
+          <span>ED number</span>
+          <input id="ed-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters"
+                 spellcheck="false" enterkeyhint="done">
+        </label>
+      </div>
+    </section>
+
+    <!-- What goes on the pallet's label, besides the weight and cartons -->
+    <section class="panel pallet-setup" data-mode="inbound" hidden>
+      <label class="field wide">
+        <span>Product</span>
+        <select id="pallet-product"></select>
+      </label>
+      <label class="field wide" id="pallet-other-field" hidden>
+        <span>Product name</span>
+        <input id="pallet-other" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next">
+      </label>
+      <label class="field">
+        <span>ME number</span>
+        <input id="pallet-me" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters"
+               spellcheck="false" enterkeyhint="next">
+      </label>
+      <label class="field">
+        <span>ED number</span>
+        <input id="pallet-ed" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters"
+               spellcheck="false" enterkeyhint="next">
+      </label>
+      <label class="field">
+        <span>Eligibility</span>
+        <input id="pallet-eligibility" type="text" list="eligibility-options" autocomplete="off" autocorrect="off"
+               spellcheck="false" enterkeyhint="done">
+        <datalist id="eligibility-options"></datalist>
+      </label>
+      <label class="field">
+        <span>Arrival date</span>
+        <input id="pallet-arrival" type="date">
+      </label>
+    </section>
+
+    <section class="readout" id="readout" data-status="invalid" aria-live="polite">
+      <div class="readout-top">
+        <div class="readout-total"><span id="total-output">0.00</span><span class="unit">kg</span></div>
+        <div class="readout-status" id="status-output">No target</div>
+      </div>
+      <div class="readout-detail" id="detail-output"></div>
+      <div class="gauge" id="gauge" aria-hidden="true">
+        <div class="gauge-fill" id="gauge-fill"></div>
+        <div class="gauge-zone" id="gauge-zone"></div>
+        <div class="gauge-mark" id="gauge-mark"><span id="gauge-label"></span></div>
+      </div>
+      <div class="readout-count" id="count-output">0 cartons</div>
+    </section>
+
+    <section class="panel scan-panel" id="scan-panel-root">
+      <div class="scan-heading">
+        <h2 id="scan-heading">Scan barcode</h2>
+        <span class="ready" id="ready-output">● Ready</span>
+      </div>
+      <div class="scan-row">
+        <!-- inputmode="none": a hardware scanner can still type here, but tapping the box
+             doesn't cover half the screen with the on-screen keyboard -->
+        <input id="barcode-input" class="barcode-input" type="text" inputmode="none"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+               enterkeyhint="done" placeholder="Scan with the scanner, or use the camera"
+               aria-label="Barcode">
+        <button type="button" class="button primary" id="camera-button">Camera</button>
+      </div>
+      <div class="message" id="message" role="status"></div>
+      <div class="button-row">
+        <button type="button" class="button" id="manual-button">Add weight by hand</button>
+        <button type="button" class="button" id="type-button">Type a barcode</button>
+        <button type="button" class="button danger-outline" id="remove-mode-button">Remove by scanning</button>
+      </div>
+    </section>
+
+    <!-- Above the list, so it can be reached without scrolling past every carton -->
+    <section class="finish-row" data-mode="inbound" hidden>
+      <button type="button" class="button danger-outline" id="pallet-clear-button">Clear pallet</button>
+      <button type="button" class="button primary big" id="print-button">Print label</button>
+      <button type="button" class="button wide" id="reprint-button" hidden>Print the last label again</button>
+    </section>
+    <section class="finish-row" data-mode="factory">
+      <button type="button" class="button danger-outline" id="clear-button">Clear batch</button>
+      <button type="button" class="button primary big" id="finish-button">Finish batch</button>
+    </section>
+
+    <!-- Running totals, worked out from the cartons on the list, so removing a carton
+         takes it off its ME/ED total too -->
+    <section class="panel" id="totals-panel" hidden>
+      <div class="list-heading">
+        <h2>Totals by ME/ED number</h2>
+      </div>
+      <div id="running-totals"></div>
+    </section>
+
+    <section class="panel list-panel">
+      <div class="list-heading">
+        <h2 id="list-heading">Scanned into this batch</h2>
+        <span class="hint">Tap one to remove it</span>
+      </div>
+      <ol class="scan-list" id="scan-list" reversed></ol>
+      <p class="empty" id="empty-list">No cartons scanned yet.</p>
+    </section>
+
+  </main>
+
+  <!-- ============================================================ Settings -->
+  <main id="settings-screen" class="screen" hidden>
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" class="tab-button tab" data-tab="products" aria-selected="true">Products</button>
+      <button type="button" role="tab" class="tab-button tab" data-tab="dryers" aria-selected="false">Dryers</button>
+      <button type="button" role="tab" class="tab-button tab" data-tab="general" aria-selected="false">General</button>
+    </nav>
+
+    <section class="tab-page panel" id="tab-products">
+      <p class="hint">Target weight = product weight × dryer multiplier, rounded down to a whole kg.
+        Tap a product to change it.</p>
+      <ul class="settings-list" id="product-list"></ul>
+      <button type="button" class="button primary" id="add-product-button">Add product</button>
+    </section>
+
+    <section class="tab-page panel" id="tab-dryers" hidden>
+      <p class="hint">Tap a dryer to change its multiplier or the products it's used for.</p>
+      <ul class="settings-list" id="dryer-list"></ul>
+      <button type="button" class="button primary" id="add-dryer-button">Add dryer</button>
+    </section>
+
+    <section class="tab-page panel" id="tab-general" hidden>
+      <form id="general-form" class="stack">
+        <label class="field">
+          <span>Overweight allowance (kg)</span>
+          <input id="tolerance-input" type="number" inputmode="decimal" min="0" step="any" required>
+          <small class="hint">How far over the target a batch can be and still count as "Target reached".</small>
+        </label>
+        <div class="field">
+          <span>Emailing batch summaries</span>
+          <small class="hint" id="email-status"></small>
+          <button type="button" class="button" id="test-email-button">Send a test email</button>
+        </div>
+        <label class="field">
+          <span>Device name</span>
+          <input id="device-input" type="text" placeholder="e.g. Dryer room tablet">
+          <small class="hint">Shown in the emails, so you know which device sent them.</small>
+        </label>
+        <label class="field">
+          <span>Pallet label size</span>
+          <select id="label-size-select">
+            <option value="100x150">100 × 150 mm label</option>
+            <option value="a4">A4 page</option>
+          </select>
+          <small class="hint">Choose the same paper size in the print screen too.</small>
+        </label>
+        <label class="field">
+          <span>Colours</span>
+          <select id="theme-select">
+            <option value="dark">Dark</option>
+            <option value="light">Light (for bright areas)</option>
+          </select>
+        </label>
+        <p class="hint">Changes here are saved as you type.</p>
+      </form>
+      <hr>
+      <div class="field">
+        <span>Zebra CS6080 scanner</span>
+        <small class="hint">To set up a scanner, scan this code with it. It puts the scanner on the
+          right settings so it can connect. Tap the code to make it bigger.</small>
+        <!-- Copied square by square from Zebra's setup code (26x26 Data Matrix, with the
+             "reader programming" flag the scanner needs, so don't re-create it from the text) -->
+        <button type="button" class="setup-code-button" id="setup-code-button"
+                aria-label="Show the scanner setup code bigger">
+          <svg class="setup-code" viewBox="0 0 30 30" shape-rendering="crispEdges" role="img" aria-label="Zebra CS6080 setup code"><rect width="30" height="30" fill="#fff"/><path fill="#000" d="M2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM14 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM26 2h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h2v1h-2zM13 3h1v1h-1zM17 3h11v1h-11zM2 4h2v1h-2zM8 4h2v1h-2zM11 4h1v1h-1zM15 4h3v1h-3zM19 4h1v1h-1zM21 4h1v1h-1zM24 4h1v1h-1zM2 5h3v1h-3zM6 5h1v1h-1zM10 5h3v1h-3zM14 5h1v1h-1zM16 5h1v1h-1zM20 5h2v1h-2zM23 5h1v1h-1zM25 5h3v1h-3zM2 6h3v1h-3zM7 6h3v1h-3zM11 6h1v1h-1zM13 6h1v1h-1zM15 6h2v1h-2zM19 6h1v1h-1zM23 6h3v1h-3zM2 7h1v1h-1zM8 7h1v1h-1zM10 7h2v1h-2zM14 7h2v1h-2zM17 7h1v1h-1zM19 7h6v1h-6zM26 7h2v1h-2zM2 8h2v1h-2zM5 8h2v1h-2zM8 8h3v1h-3zM13 8h2v1h-2zM16 8h1v1h-1zM20 8h1v1h-1zM23 8h3v1h-3zM2 9h4v1h-4zM7 9h2v1h-2zM10 9h2v1h-2zM14 9h1v1h-1zM16 9h1v1h-1zM19 9h1v1h-1zM27 9h1v1h-1zM2 10h2v1h-2zM7 10h1v1h-1zM9 10h1v1h-1zM11 10h1v1h-1zM14 10h1v1h-1zM19 10h2v1h-2zM24 10h1v1h-1zM26 10h1v1h-1zM2 11h1v1h-1zM4 11h3v1h-3zM9 11h3v1h-3zM15 11h6v1h-6zM26 11h2v1h-2zM2 12h3v1h-3zM7 12h3v1h-3zM11 12h1v1h-1zM16 12h1v1h-1zM20 12h2v1h-2zM26 12h1v1h-1zM2 13h6v1h-6zM12 13h2v1h-2zM15 13h1v1h-1zM17 13h1v1h-1zM19 13h1v1h-1zM24 13h2v1h-2zM27 13h1v1h-1zM2 14h1v1h-1zM5 14h1v1h-1zM7 14h2v1h-2zM10 14h2v1h-2zM15 14h2v1h-2zM18 14h3v1h-3zM26 14h1v1h-1zM2 15h1v1h-1zM5 15h4v1h-4zM11 15h7v1h-7zM19 15h5v1h-5zM25 15h1v1h-1zM27 15h1v1h-1zM2 16h4v1h-4zM9 16h4v1h-4zM18 16h1v1h-1zM20 16h1v1h-1zM24 16h2v1h-2zM2 17h1v1h-1zM6 17h2v1h-2zM9 17h4v1h-4zM15 17h1v1h-1zM20 17h3v1h-3zM24 17h4v1h-4zM2 18h2v1h-2zM7 18h1v1h-1zM10 18h2v1h-2zM14 18h1v1h-1zM16 18h1v1h-1zM22 18h2v1h-2zM25 18h2v1h-2zM2 19h3v1h-3zM6 19h3v1h-3zM14 19h1v1h-1zM16 19h6v1h-6zM23 19h5v1h-5zM2 20h5v1h-5zM10 20h4v1h-4zM15 20h1v1h-1zM18 20h8v1h-8zM2 21h1v1h-1zM4 21h2v1h-2zM9 21h1v1h-1zM13 21h1v1h-1zM15 21h2v1h-2zM19 21h1v1h-1zM22 21h1v1h-1zM24 21h4v1h-4zM2 22h2v1h-2zM5 22h1v1h-1zM8 22h4v1h-4zM13 22h1v1h-1zM15 22h1v1h-1zM17 22h1v1h-1zM20 22h1v1h-1zM23 22h1v1h-1zM2 23h1v1h-1zM4 23h1v1h-1zM6 23h1v1h-1zM10 23h2v1h-2zM14 23h3v1h-3zM19 23h1v1h-1zM24 23h1v1h-1zM27 23h1v1h-1zM2 24h1v1h-1zM5 24h2v1h-2zM9 24h1v1h-1zM12 24h5v1h-5zM21 24h1v1h-1zM2 25h2v1h-2zM5 25h1v1h-1zM7 25h1v1h-1zM16 25h1v1h-1zM22 25h2v1h-2zM27 25h1v1h-1zM2 26h4v1h-4zM7 26h1v1h-1zM12 26h2v1h-2zM15 26h1v1h-1zM17 26h4v1h-4zM22 26h1v1h-1zM24 26h3v1h-3zM2 27h26v1h-26z"/></svg>
+        </button>
+      </div>
+      <hr>
+      <button type="button" class="button danger-outline" id="reset-button">Reset settings to starting values</button>
+      <p class="hint" id="version-output"></p>
+    </section>
+  </main>
+
+  <!-- ============================================================ History -->
+  <main id="history-screen" class="screen" hidden>
+    <section class="panel">
+      <p class="hint">Finished batches on this device, newest first. Tap one to see it or email it again.</p>
+      <ul class="settings-list" id="history-list"></ul>
+      <p class="empty" id="empty-history">No finished batches yet.</p>
+    </section>
+  </main>
+
+  <!-- ============================================================ Camera -->
+  <div class="camera" id="camera" hidden>
+    <video id="camera-video" playsinline muted></video>
+    <div class="camera-guide" id="camera-guide" aria-hidden="true"></div>
+    <div class="camera-top">
+      <span id="camera-hint">Fill the box with the barcode, side to side, and hold still until it beeps</span>
+    </div>
+    <div class="camera-bottom">
+      <div class="camera-result" id="camera-result"></div>
+      <div class="button-row">
+        <button type="button" class="button" id="torch-button" hidden>Light on</button>
+        <button type="button" class="button" id="zoom-button" hidden>Zoom in</button>
+        <button type="button" class="button primary big" id="camera-done">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- One dialog, filled in by app.js for each question or form -->
+  <dialog id="dialog">
+    <form method="dialog" id="dialog-form">
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-body"></div>
+      <div class="dialog-buttons" id="dialog-buttons"></div>
+    </form>
+  </dialog>
+
+  <!-- The pallet label. Only shown when printing, when everything else is hidden. -->
+  <div id="print-label"></div>
+
+  <script src="config.js"></script>
+  <script src="defaults.js"></script>
+  <script src="gs1.js"></script>
+  <script src="qrcode.js"></script>
+  <script src="pallet.js"></script>
+  <script src="inbound.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
