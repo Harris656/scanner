@@ -251,29 +251,32 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .camera-result.error { background: #D64541; }
 
 /* ------------------------------------------------------------- pallet label */
-/* Sizes are in cqw (1% of the label's width), so it's the same on any paper and in the
-   preview. Always black on white. See buildLabel in pallet.js. */
+/* --u is 1% of the label's width, so it's the same on any paper and in the preview. Always black on white. See buildLabel in pallet.js. */
 .label {
-  container-type: inline-size; width: var(--label-width); height: var(--label-height);
+  width: calc(100 * var(--u)); height: calc(149 * var(--u));
   background: #FFFFFF; color: #000000; color-scheme: light; overflow: hidden;
   font-family: Arial, Helvetica, sans-serif; line-height: 1.1;
 }
-.label-inner { height: 100%; padding: 4cqw 5cqw; display: flex; flex-direction: column; gap: 3cqw; }
+.label-inner { height: 100%; padding: calc(4 * var(--u)) calc(5 * var(--u)); display: flex; flex-direction: column; gap: calc(3 * var(--u)); }
 .label-header {
   display: flex; justify-content: space-between; align-items: baseline;
-  font-size: 3.6cqw; padding-bottom: 1.4cqw; border-bottom: 0.5cqw solid #000000;
+  font-size: calc(3.6 * var(--u)); padding-bottom: calc(1.4 * var(--u)); border-bottom: calc(0.5 * var(--u)) solid #000000;
 }
 .label-row { display: flex; justify-content: space-between; }
-.label-caption { font-size: 2.8cqw; margin-bottom: 0.4cqw; }
+.label-caption { font-size: calc(2.8 * var(--u)); margin-bottom: calc(0.4 * var(--u)); }
 .label-value { font-weight: 700; overflow-wrap: anywhere; }
-.label-bottom { margin-top: auto; display: flex; align-items: center; gap: 3cqw; }
-.label-qr { display: block; width: 48cqw; height: 48cqw; flex-shrink: 0; margin-left: -2cqw; }
-.label-side { font-size: 3.4cqw; }
-.label-side p { margin: 3cqw 0 0 !important; }
-.label-preview .label { width: min(100%, 300px); height: auto; aspect-ratio: var(--label-ratio); margin: 0 auto; border: 1px solid var(--line); }
+.label-bottom { margin-top: auto; display: flex; align-items: center; gap: calc(3 * var(--u)); }
+.label-qr { display: block; width: calc(48 * var(--u)); height: calc(48 * var(--u)); flex-shrink: 0; margin-left: calc(-2 * var(--u)); }
+.label-side { font-size: calc(3.4 * var(--u)); }
+.label-side p { margin: calc(3 * var(--u)) 0 0 !important; }
+.label-preview .label { --u: min(3px, (100vw - 90px) / 100); box-sizing: content-box; margin: 0 auto; border: 1px solid var(--line); }
 
 @media screen { #print-label { display: none; } }
+@page { margin: 0; } /* no paper size: the label fits the paper chosen in the print screen */
 @media print {
+  /* vw and vh are the paper's size here. The label's contents need about 140 units of
+     height, so on wider paper the height decides how big it can be. */
+  #print-label .label { --u: min(1vw, 100vh / 141); height: 99vh; margin: 0 auto; }
   html, body { margin: 0; padding: 0; background: #FFFFFF; color-scheme: light; }
   body > *:not(#print-label) { display: none !important; }
 }

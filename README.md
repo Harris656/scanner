@@ -30,9 +30,9 @@ The code's format is described at the top of `pallet.js`. It ends with a check, 
 that lost a character is refused instead of giving a wrong weight.
 
 **Printing:** the device needs a printer Android can print to (Settings → Connected devices →
-Printing, usually with the printer maker's print service app). Choose the label size in
-Settings → General (100 × 150 mm, or A4), and the same paper size in the print screen, at
-100% with no margins.
+Printing, usually with the printer maker's print service app). The label fills
+whatever paper is chosen in the print screen (a 100 × 150 mm label, A4, A5…). Print portrait,
+at 100%, with no margins.
 
 ## Into factory
 
@@ -166,6 +166,15 @@ Each device keeps its own settings, current batch and history (the last 200 batc
 Chrome's storage for that web address. Nothing is shared between devices. **Uninstalling
 the app or clearing Chrome's data for the site deletes them**, including batches still
 waiting to be emailed (the History button shows "(n to send)" while any are waiting).
+
+## Previewing changes
+
+Double-click **`Preview.bat`**. It opens this folder's version of the app in the computer's
+browser, so changes can be checked before they're pushed. Refresh the page (F5) to see new
+changes; close the black window when finished. It has its own settings and batches, separate
+from the real app's. Finishing a batch in it **does send a real email**.
+
+(`Preview.bat` and `tests/preview_server.py` are kept on this computer only.)
 
 ## Testing
 

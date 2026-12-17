@@ -84,7 +84,7 @@ async function printPallet() {
   }
 
   const missing = [!label.me && "ME number", !label.ed && "ED number", !label.eligibility && "eligibility"].filter(Boolean);
-  const body = [el("div", { class: "label-preview" }, buildLabel(label, state.settings.labelSize))];
+  const body = [el("div", { class: "label-preview" }, buildLabel(label))];
   if (missing.length) body.unshift(el("p", { class: "warning-text" }, `This label has no ${missing.join(" or ")}.`));
   if (!await confirmAction("Is this label right?", body, missing.length ? "Print anyway" : "Print label")) return;
 
@@ -99,7 +99,7 @@ async function printPallet() {
     saveSettings();
   }
   setRemoveMode(false, false);
-  printLabel(label, state.settings.labelSize);
+  printLabel(label);
   await askPrinted();
 }
 
@@ -118,7 +118,7 @@ async function askPrinted() {
         { label: "Next pallet", value: "next", primary: true, class: "primary" },
       ],
     });
-    if (answer === "again") { printLabel(p.label, state.settings.labelSize); continue; }
+    if (answer === "again") { printLabel(p.label); continue; }
     if (answer === "next") {
       state.pallet = newPallet(p);
       savePallet();
@@ -139,9 +139,9 @@ async function reprintLast() {
   if (!label) return;
   const ok = await confirmAction("Print the last label again?", [
     el("p", {}, "Use this if the label was damaged or lost. Don't put it on a different pallet."),
-    el("div", { class: "label-preview" }, buildLabel(label, state.settings.labelSize)),
+    el("div", { class: "label-preview" }, buildLabel(label)),
   ], "Print again");
-  if (ok) printLabel(label, state.settings.labelSize);
+  if (ok) printLabel(label);
 }
 
 function setupInbound() {

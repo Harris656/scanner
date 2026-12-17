@@ -7,7 +7,7 @@
 // Everything is saved on the device (localStorage), so it works with no network.
 "use strict";
 
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.0.1";
 // "psf." keeps this app's data apart from Pallet Scanner Lite's ("psl."): apps on the same
 // web address (e.g. two GitHub Pages projects) share one store.
 const KEYS = {
@@ -85,7 +85,7 @@ function save(key, value) {
 
 function loadSettings() {
   const base = { ...clone(DEFAULT_SETTINGS), deviceName: "", theme: "dark", lastProduct: "", lastDryer: "",
-    lastMe: "", lastEd: "", labelSize: "100x150", eligibilities: [] };
+    lastMe: "", lastEd: "", eligibilities: [] };
   return { ...base, ...(load(KEYS.settings, null) || {}) };
 }
 
@@ -1181,7 +1181,6 @@ function renderSettings() {
     ? "Finished batches are emailed automatically, with two CSVs attached (Scan Summary and Source Breakdown). Who they go to is set in the email service (see README)."
     : "Not set up yet: the email service address needs filling in (config.js, see README). Batches are kept until it is.";
   $("device-input").value = s.deviceName || "";
-  $("label-size-select").value = s.labelSize;
   $("theme-select").value = s.theme;
   $("version-output").textContent = `Version ${APP_VERSION}. Settings and batches are saved on this device only.`;
 }
@@ -1345,7 +1344,6 @@ function setupGeneralSettings() {
   $("test-email-button").addEventListener("click", sendTestEmail);
 
   $("device-input").addEventListener("input", (e) => { s.deviceName = e.target.value.trim(); saveSettings(); });
-  $("label-size-select").addEventListener("change", (e) => { s.labelSize = e.target.value; saveSettings(); });
   $("theme-select").addEventListener("change", (e) => { s.theme = e.target.value; saveSettings(); applyTheme(); });
   $("general-form").addEventListener("submit", (e) => e.preventDefault());
 
@@ -1701,7 +1699,8 @@ function setup() {
 
   // Ask Android not to clear the saved batches when space is low
   navigator.storage?.persist?.().catch(() => {});
-  if ("serviceWorker" in navigator) {
+  // Not in the preview on a computer (Preview.bat): the saved copy would hide changes
+  if ("serviceWorker" in navigator && !window.PREVIEW) {
     navigator.serviceWorker.register("sw.js").catch(() => { /* still works online */ });
   }
 }

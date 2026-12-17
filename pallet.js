@@ -93,12 +93,6 @@ function fmtDay(day) {
 }
 
 // ------------------------------------------------------------------ the printed label
-const LABEL_SIZES = {
-  // A little shorter than the paper, so rounding can't push it onto a second page
-  "100x150": { page: "100mm 150mm", width: "100mm", height: "149mm", ratio: "100 / 149" },
-  a4: { page: "210mm 297mm", width: "210mm", height: "295mm", ratio: "210 / 295" },
-};
-
 /** The QR code as one SVG shape, so it prints sharp on any printer. */
 function qrSvg(text) {
   const qr = qrcode(0, "M"); // 0: the smallest size that fits. M: still reads if 15% is damaged
@@ -125,13 +119,14 @@ function qrSvg(text) {
 }
 
 /**
- * The label. Sizes are in cqw (1% of the label's width), so the same label works at any
- * paper size and as the small preview on screen. Text that's too long is made smaller,
+ * The label. Sizes are in units of 1% of the label's width (--u in style.css), which is
+ * worked out from the paper when printing, so the label fills whatever paper is chosen in
+ * the print screen. Don't use CSS container units (cqw) for this: Firefox works them out
+ * wrongly when printing. Text that's too long is made smaller,
  * then goes onto two lines, and is never cut off: part of an ME number could look like a
  * different valid number.
  */
-function buildLabel(pallet, size) {
-  const { width, height, ratio } = LABEL_SIZES[size] || LABEL_SIZES["100x150"];
+function buildLabel(pallet) {
   const pen = document.createElement("canvas").getContext("2d");
   pen.font = "700 100px Arial, Helvetica, sans-serif";
 
@@ -140,13 +135,13 @@ function buildLabel(pallet, size) {
     let font = Math.min(biggest, room / perUnit);
     // Two lines: not quite half each, because lines don't break evenly
     if (font < smallest) font = Math.min(smallest, (room * 2 * 0.8) / perUnit);
-    return el("div", { class: "label-field", style: `width:${room}cqw` },
+    return el("div", { class: "label-field", style: `width:calc(${room} * var(--u))` },
       el("div", { class: "label-caption" }, caption),
-      el("div", { class: "label-value", style: `font-size:${font.toFixed(2)}cqw` }, text));
+      el("div", { class: "label-value", style: `font-size:calc(${font.toFixed(2)} * var(--u))` }, text));
   };
   const row = (...fields) => el("div", { class: "label-row" }, fields);
 
-  return el("div", { class: "label", style: `--label-width:${width};--label-height:${height};--label-ratio:${ratio}` },
+  return el("div", { class: "label" },
     el("div", { class: "label-inner" },
       el("div", { class: "label-header" }, el("b", {}, "INCOMING PALLET"), el("span", {}, pallet.number)),
       row(value("PRODUCT", pallet.product, 90, 13, 8)),
@@ -164,8 +159,7 @@ function buildLabel(pallet, size) {
 /** Put the label on the (normally hidden) print page and open the device's print screen.
  *  It's left there afterwards: on Android the print screen is still reading it when
  *  window.print() returns. */
-function printLabel(pallet, size) {
-  $("print-label").replaceChildren(buildLabel(pallet, size));
-  $("page-size").textContent = `@page { size: ${(LABEL_SIZES[size] || LABEL_SIZES["100x150"]).page}; margin: 0; }`;
+function printLabel(pallet) {
+  $("print-label").replaceChildren(buildLabel(pallet));
   window.print();
 }
